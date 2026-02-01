@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>BIBLICAL WHEEL v4.4</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=SBL+Hebrew&family=SBL+Greek&display=swap" rel="stylesheet">
+    <style>
+        :root { --gold: #ffd700; --deep-blue: #0a192f; --vowel-blue: #3a86ff; --danger: #ff4d4d; }
+        body { background: var(--deep-blue); color: white; font-family: 'Press Start 2P', cursive; margin: 0; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 20px; }
+        
+        .screen { display: none; flex-direction: column; align-items: center; width: 100%; }
+        .active-screen { display: flex; }
+
+        .setup-card { background: #1a1a1a; padding: 40px; border: 6px solid var(--gold); border-radius: 20px; text-align: center; margin-top: 50px; }
+        input[type="text"] { font-family: 'Press Start 2P'; padding: 10px; margin: 10px; border: none; text-align: center; width: 300px; }
+        .mode-btn { background: #444; color: white; margin: 10px; padding: 15px; cursor: pointer; border: 3px solid transparent; font-size: 10px; }
+        .mode-btn.selected { border-color: var(--gold); background: #222; }
+
+        .hud { width: 950px; display: flex; justify-content: space-between; margin-bottom: 20px; visibility: hidden; }
+        .player-box { padding: 15px; border: 4px solid #333; width: 42%; text-align: center; position: relative; }
+        .player-box.active { border-color: var(--gold); background: rgba(255, 215, 0, 0.1); box-shadow: 0 0 15px var(--gold); }
+        .round-money { color: #00ff00; font-size: 16px; margin-top: 5px; }
+        .total-money { color: var(--gold); font-size: 10px; margin-top: 10px; border-top: 1px solid #444; padding-top: 5px; }
+
+        #category-label { background: var(--gold); color: black; padding: 10px 30px; border-radius: 20px 20px 0 0; font-size: 10px; display: flex; justify-content: space-between; width: 850px; }
+        #puzzle-board { background: #004d00; border: 10px solid #2c3e50; padding: 20px; display: grid; grid-template-columns: repeat(14, 45px); gap: 5px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .tile { width: 45px; height: 60px; background: #006600; border: 1px solid #004d00; display: flex; justify-content: center; align-items: center; font-size: 20px; }
+        .tile.active { background: white; color: black; }
+
+        #event-overlay { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(255, 0, 0, 0.9); color: white; padding: 40px; border: 5px solid white; z-index: 200; text-align: center; min-width: 450px; }
+
+        .main-controls { display: flex; gap: 30px; margin-top: 20px; background: #1a1a1a; padding: 20px; border-radius: 15px; align-items: center; border: 2px solid #444; width: 910px;}
+        #wheel-container { position: relative; width: 180px; height: 180px; }
+        #wheel { width: 100%; height: 100%; border-radius: 50%; border: 5px solid white; transition: transform 4s cubic-bezier(0.15, 0, 0.15, 1); background: conic-gradient(#e74c3c 0% 12.5%, #f1c40f 12.5% 25%, #2ecc71 25% 37.5%, #3498db 37.5% 50%, #9b59b6 50% 62.5%, #1abc9c 62.5% 75%, #000 75% 87.5%, #fff 87.5% 100%); }
+        #pointer { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 10px solid transparent; border-right: 10px solid transparent; border-top: 25px solid white; z-index: 5; }
+
+        #keyboard { display: grid; grid-template-columns: repeat(13, 1fr); gap: 5px; width: 950px; margin-top: 20px; }
+        .key { background: #333; border: 1px solid #555; padding: 10px 0; text-align: center; cursor: pointer; font-size: 10px; }
+        .key.used { background: #000; color: #444; cursor: not-allowed; border-color: #222; }
+        .key.vowel { color: var(--vowel-blue); }
+
+        button { font-family: 'Press Start 2P'; cursor: pointer; border: none; padding: 10px; }
+        .btn-primary { background: var(--gold); width: 100%; margin-bottom: 10px; }
+        
+        #modal-overlay { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.95); z-index: 100; }
+        #study-modal { position: absolute; top:50%; left:50%; transform:translate(-50%, -50%); background: white; color: black; padding: 30px; width: 600px; border: 8px solid var(--gold); text-align: center; }
+        .script-text { font-family: 'SBL Hebrew', 'SBL Greek', serif; font-size: 55px; margin: 15px 0; }
+    </style>
+</head>
+<body>
+
+<div id="event-overlay">
+    <h1 id="event-title"></h1>
+    <p id="event-msg"></p>
+</div>
+
+<div id="setup-screen" class="screen active-screen">
+    <div class="setup-card">
+        <h1>BIBLICAL WHEEL</h1>
+        <p>PLAYERS:</p>
+        <button class="mode-btn selected" id="btn-1p" onclick="setMode(1)">1 PLAYER</button>
+        <button class="mode-btn" id="btn-2p" onclick="setMode(2)">2 PLAYERS</button>
+        <div id="name-inputs">
+            <input type="text" id="p1-name-in" placeholder="PLAYER 1 NAME">
+            <input type="text" id="p2-name-in" placeholder="PLAYER 2 NAME" style="display:none;">
+        </div>
+        <button class="btn-primary" onclick="startGame()" style="margin-top:20px;">START GAME</button>
+    </div>
+</div>
+
+<div id="game-screen" class="screen">
+    <div class="hud" id="main-hud">
+        <div id="p1-box" class="player-box active">
+            <span id="p1-disp"></span>
+            <div id="p1-round-bank" class="round-money">ROUND: $0</div>
+            <div id="p1-total-bank" class="total-money">TOTAL: $0</div>
+        </div>
+        <div id="p2-box" class="player-box" style="display:none;">
+            <span id="p2-disp"></span>
+            <div id="p2-round-bank" class="round-money">ROUND: $0</div>
+            <div id="p2-total-bank" class="total-money">TOTAL: $0</div>
+        </div>
+    </div>
+
+    <div id="category-label">
+        <span>CATEGORY: <span id="cat-name">...</span></span>
+        <span id="round-num">ROUND 1</span>
+    </div>
+    <div id="puzzle-board"></div>
+
+    <div class="main-controls">
+        <div id="wheel-container">
+            <div id="pointer"></div>
+            <div id="wheel"></div>
+        </div>
+        <div style="flex: 1;">
+            <div id="status" style="font-size: 10px; color: var(--gold); margin-bottom: 15px;">SPIN THE WHEEL!</div>
+            <button id="spin-btn" class="btn-primary" onclick="spinWheel()">SPIN WHEEL</button>
+            <button id="solve-btn" style="background: white; width: 100%;" onclick="solveWord()">SOLVE WORD</button>
+        </div>
+    </div>
+    <div id="keyboard"></div>
+</div>
+
+<div id="modal-overlay">
+    <div id="study-modal">
+        <div id="study-lang" style="font-size: 12px; font-weight: bold; color: #666;"></div>
+        <div id="study-script" class="script-text"></div>
+        <h2 id="study-meaning"></h2>
+        <p id="study-app" style="font-family: serif; line-height: 1.5; text-align: left;"></p>
+        <button id="modal-next-btn" class="btn-primary" onclick="finishRound()">COLLECT WINNINGS</button>
+    </div>
+</div>
+
+<script>
+    const dictionary = [
+        { word: "ELOHIM", lang: "HEBREW", script: "אֱלֹהִים", meaning: "God", app: "The Creator. Sovereignty." },
+        { word: "ADONAI", lang: "HEBREW", script: "אֲדֹנָי", meaning: "Lord", app: "Master/Owner." },
+        { word: "YAHWEH", lang: "HEBREW", script: "יהוה", meaning: "I Am", app: "Personal name of God." },
+        { word: "ELSHADDAI", lang: "HEBREW", script: "אֵל שַׁדַּי", meaning: "Almighty", app: "God All-Sufficient." },
+        { word: "ELROI", lang: "HEBREW", script: "אֵל רֳאִי", meaning: "God Sees", app: "He sees your pain." },
+        { word: "JEHOVAHJIREH", lang: "HEBREW", script: "יהוה יִרְאֶה", meaning: "Provider", app: "The Lord will provide." },
+        { word: "JEHOVAHRAPHA", lang: "HEBREW", script: "יהוה רֹפְאֶךָ", meaning: "Healer", app: "The Lord who heals." },
+        { word: "JEHOVAHSHALOM", lang: "HEBREW", script: "יהוה שָׁלוֹם", meaning: "Peace", app: "The Lord is our Peace." },
+        { word: "KADOSH", lang: "HEBREW", script: "קָדוֹשׁ", meaning: "Holy", app: "Set apart." },
+        { word: "HESED", lang: "HEBREW", script: "חֶסֶד", meaning: "Loyal Love", app: "Covenant faithfulness." },
+        { word: "AGAPE", lang: "GREEK", script: "ἀγάπη", meaning: "Divine Love", app: "Sacrificial love." },
+        { word: "KOINONIA", lang: "GREEK", script: "κοινωνία", meaning: "Fellowship", app: "Spiritual sharing." },
+        { word: "EKKLESIA", lang: "GREEK", script: "ἐκκλησία", meaning: "Assembly", app: "The church." },
+        { word: "LOGOS", lang: "GREEK", script: "λόγος", meaning: "The Word", app: "Christ as Revelation." },
+        { word: "PARAKLETOS", lang: "GREEK", script: "παράκλητος", meaning: "Advocate", app: "The Holy Spirit." },
+        { word: "EUANGELION", lang: "GREEK", script: "εὐαγγέλιον", meaning: "Gospel", app: "Good News." },
+        { word: "METANOIA", lang: "GREEK", script: "μετάνοια", meaning: "Repentance", app: "Change of mind." },
+        { word: "CHARIS", lang: "GREEK", script: "χάρις", meaning: "Grace", app: "Unmerited favor." },
+        { word: "TELESTAI", lang: "GREEK", script: "τετέλεσται", meaning: "Finished", app: "Paid in full." },
+        { word: "DOXA", lang: "GREEK", script: "δόξα", meaning: "Glory", app: "Weight of God's presence." }
+    ];
+
+    let players = 1, activePlayer = 1, currentRotation = 0, currentRound = 1;
+    let p1Round = 0, p1Total = 0, p2Round = 0, p2Total = 0;
+    let roundWinner = null, isBonusRound = false;
+    let currentSpinValue = null, currentWordObj = {}, usedLetters = [];
+    const alpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split('');
+    const vowels = ['A','E','I','O','U'];
+
+    function getActiveName() {
+        return document.getElementById(`p${activePlayer}-disp`).innerText;
+    }
+
+    function setMode(num) {
+        players = num;
+        document.getElementById('btn-1p').classList.toggle('selected', num === 1);
+        document.getElementById('btn-2p').classList.toggle('selected', num === 2);
+        document.getElementById('p2-name-in').style.display = (num === 2) ? 'inline-block' : 'none';
+    }
+
+    function startGame() {
+        document.getElementById('p1-disp').innerText = document.getElementById('p1-name-in').value || "PLAYER 1";
+        document.getElementById('p2-disp').innerText = document.getElementById('p2-name-in').value || "PLAYER 2";
+        if(players === 2) document.getElementById('p2-box').style.display = 'block';
+        document.getElementById('setup-screen').classList.remove('active-screen');
+        document.getElementById('game-screen').classList.add('active-screen');
+        document.getElementById('main-hud').style.visibility = 'visible';
+        initRound();
+    }
+
+    function initRound() {
+        currentWordObj = dictionary[Math.floor(Math.random() * dictionary.length)];
+        usedLetters = [];
+        p1Round = 0; p2Round = 0;
+        
+        if (isBonusRound) {
+            document.getElementById('round-num').innerText = `BONUS ROUND`;
+            setupBonusRound();
+        } else {
+            document.getElementById('round-num').innerText = `ROUND ${currentRound}`;
+            if (currentRound > 1 && players > 1) {
+                activePlayer = (roundWinner === 1) ? 2 : 1;
+            }
+        }
+        
+        document.getElementById('cat-name').innerText = currentWordObj.lang;
+        updateUI();
+        renderBoard();
+        renderKeyboard();
+    }
+
+    function setupBonusRound() {
+        activePlayer = (p1Total >= p2Total) ? 1 : 2;
+        alert(`Congratulations ${getActiveName()}! Bonus Round starts now.`);
+        const bonusFree = ['R','S','T','L','N','E'];
+        bonusFree.forEach(l => usedLetters.push(l));
+    }
+
+    function renderBoard() {
+        const board = document.getElementById('puzzle-board'); board.innerHTML = '';
+        const startPos = Math.floor((14 - currentWordObj.word.length) / 2);
+        for(let i=0; i<14; i++) {
+            const tile = document.createElement('div'); tile.className = 'tile';
+            if(i >= startPos && i < startPos + currentWordObj.word.length) {
+                const char = currentWordObj.word[i - startPos];
+                tile.classList.add('active'); 
+                tile.id = `char-${i - startPos}`;
+                if(usedLetters.includes(char)) tile.innerText = char;
+            }
+            board.appendChild(tile);
+        }
+        checkRemainingTypes();
+    }
+
+    function checkRemainingTypes() {
+        const remainingChars = currentWordObj.word.split('').filter(c => !usedLetters.includes(c));
+        if (remainingChars.length === 0) return;
+        
+        const hasVowels = remainingChars.some(c => vowels.includes(c));
+        const hasConsonants = remainingChars.some(c => !vowels.includes(c));
+
+        if (!hasVowels) document.getElementById('status').innerText = "NO MORE VOWELS LEFT!";
+        else if (!hasConsonants) document.getElementById('status').innerText = "NO MORE CONSONANTS LEFT!";
+    }
+
+    function renderKeyboard() {
+        const kb = document.getElementById('keyboard'); kb.innerHTML = '';
+        alpha.forEach(l => {
+            const key = document.createElement('div');
+            key.className = 'key' + (vowels.includes(l) ? ' vowel' : '');
+            if(usedLetters.includes(l)) key.classList.add('used');
+            key.innerText = l; key.id = `key-${l}`;
+            key.onclick = () => selectLetter(l);
+            kb.appendChild(key);
+        });
+    }
+
+    function spinWheel() {
+        if(currentSpinValue !== null || isBonusRound) return;
+        let baseValues = [200, 300, 500, 600, 700, 800];
+        if(currentRound === 2) baseValues = [1000, 1200, 1500, 2000];
+        if(currentRound === 3) baseValues = [1500, 2000, 2500, 5000];
+        
+        const slices = [...baseValues, "BANKRUPT", "LOSE TURN"];
+        const rand = Math.floor(Math.random() * slices.length);
+        currentRotation += (360 * 6) + (rand * (360/slices.length)); 
+        document.getElementById('wheel').style.transform = `rotate(${currentRotation}deg)`;
+        
+        setTimeout(() => {
+            currentSpinValue = slices[rand];
+            document.getElementById('status').innerText = `VALUE: ${currentSpinValue}`;
+            if(currentSpinValue === "BANKRUPT") {
+                if(activePlayer === 1) p1Round = 0; else p2Round = 0;
+                updateUI();
+                showEventMessage("BANKRUPT!", `Sorry ${getActiveName()}, you lost your money!`, "#900");
+            } else if(currentSpinValue === "LOSE TURN") {
+                showEventMessage("LOSE TURN!", `Tough luck ${getActiveName()}!`, "#444");
+            }
+        }, 4100);
+    }
+
+    function selectLetter(l) {
+        if(usedLetters.includes(l)) return;
+        if (isBonusRound) { alert("Use the SOLVE button!"); return; }
+
+        const isVowel = vowels.includes(l);
+        if(isVowel) {
+            let bank = (activePlayer === 1) ? p1Round : p2Round;
+            if(bank < 250) { alert("Need $250 for a vowel!"); return; }
+            if(activePlayer === 1) p1Round -= 250; else p2Round -= 250;
+        } else if(currentSpinValue === null || typeof currentSpinValue === 'string') {
+            alert("Spin first!"); return;
+        }
+
+        usedLetters.push(l);
+        document.getElementById(`key-${l}`).classList.add('used');
+        
+        let count = 0;
+        currentWordObj.word.split('').forEach((char, idx) => {
+            if(char === l) { document.getElementById(`char-${idx}`).innerText = l; count++; }
+        });
+
+        if(count > 0) {
+            if(!isVowel) {
+                if(activePlayer === 1) p1Round += (currentSpinValue * count); 
+                else p2Round += (currentSpinValue * count);
+            }
+            if(currentWordObj.word.split('').every(c => usedLetters.includes(c))) showStudyModal();
+        } else {
+            showEventMessage("NOT FOUND!", `Sorry ${getActiveName()}, none there!`, "#444");
+        }
+        currentSpinValue = null;
+        updateUI();
+    }
+
+    function solveWord() {
+        const guess = prompt("SOLVE THE PUZZLE:").toUpperCase();
+        if(guess === currentWordObj.word) {
+            if (!isBonusRound) {
+                if(activePlayer === 1) p1Round += 1000; else p2Round += 1000;
+            } else {
+                if(activePlayer === 1) p1Total += 10000; else p2Total += 10000;
+            }
+            updateUI(); 
+            showStudyModal();
+        } else {
+            showEventMessage("INCORRECT!", isBonusRound ? "Game Over!" : `Not quite, ${getActiveName()}!`, "#900");
+        }
+    }
+
+    function showEventMessage(title, msg, color) {
+        const overlay = document.getElementById('event-overlay');
+        overlay.style.display = 'block';
+        overlay.style.backgroundColor = color;
+        document.getElementById('event-title').innerText = title;
+        document.getElementById('event-msg').innerText = msg;
+        setTimeout(() => { overlay.style.display = 'none'; if(!isBonusRound && title !== "NOT FOUND!") switchTurn(); }, 2000);
+        if(title === "NOT FOUND!") setTimeout(() => switchTurn(), 1000);
+    }
+
+    function switchTurn() {
+        if(players === 1) { currentSpinValue = null; return; }
+        activePlayer = activePlayer === 1 ? 2 : 1;
+        updateUI();
+        currentSpinValue = null;
+        document.getElementById('status').innerText = `${getActiveName()}'S TURN`;
+    }
+
+    function showStudyModal() {
+        roundWinner = activePlayer;
+        document.getElementById('modal-overlay').style.display = 'block';
+        document.getElementById('study-lang').innerText = currentWordObj.lang;
+        document.getElementById('study-script').innerText = currentWordObj.script;
+        document.getElementById('study-meaning').innerText = `${currentWordObj.word}: ${currentWordObj.meaning}`;
+        document.getElementById('study-app').innerText = currentWordObj.app;
+        
+        if (isBonusRound) {
+            document.getElementById('modal-next-btn').innerText = "NEW GAME";
+            document.getElementById('modal-next-btn').onclick = () => location.reload();
+        }
+    }
+
+    function finishRound() {
+        p1Total += p1Round;
+        p2Total += p2Round;
+        document.getElementById('modal-overlay').style.display = 'none';
+        if(currentRound < 3) { currentRound++; initRound(); } 
+        else if(!isBonusRound) { isBonusRound = true; initRound(); }
+    }
+
+    function updateUI() {
+        document.getElementById('p1-round-bank').innerText = `ROUND: $${p1Round}`;
+        document.getElementById('p1-total-bank').innerText = `TOTAL: $${p1Total}`;
+        document.getElementById('p2-round-bank').innerText = `ROUND: $${p2Round}`;
+        document.getElementById('p2-total-bank').innerText = `TOTAL: $${p2Total}`;
+        document.getElementById('p1-box').classList.toggle('active', activePlayer === 1);
+        if(players === 2) document.getElementById('p2-box').classList.toggle('active', activePlayer === 2);
+    }
+</script>
+</body>
+</html>
